@@ -35,6 +35,31 @@ jobs:
           echo "Project files:"
           find project -maxdepth 5 -type f | head -100
 
+      - name: Fix Java and Kotlin JVM targets
+        run: |
+          APP_FILE=$(find project -type f -path '*/app/build.gradle.kts' | head -n 1)
+
+          if [ -z "$APP_FILE" ]; then
+            echo "App Gradle Kotlin file not found"
+            exit 1
+          fi
+
+          cat >> "$APP_FILE" <<'EOF'
+
+          android {
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+          }
+
+          tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+          }
+          EOF
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -45,11 +70,7 @@ jobs:
           BUILD_FILE=$(find project -type f \( -name settings.gradle -o -name settings.gradle.kts \) | head -n 1)
 
           if [ -z "$BUILD_FILE" ]; then
-            BUILD_FILE=$(find project -type f \( -name build.gradle -o -name build.gradle.kts \) | head -n 1)
-          fi
-
-          if [ -z "$BUILD_FILE" ]; then
-            echo "No Gradle build file found"
+            echo "Gradle settings file not found"
             exit 1
           fi
 
@@ -62,3 +83,5 @@ jobs:
           name: AstraAI-Android-APK
           path: project/**/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
+
